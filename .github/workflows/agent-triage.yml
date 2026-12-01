@@ -1,0 +1,28 @@
+# Triage agent — billed to your API credits (Haiku, fractions of a cent per ticket).
+# Turns Linear tickets labeled `needs-spec` into clear specs (posted as comments).
+name: "Agent: Triage (Haiku)"
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 */3 * * *"    # every 3 hours; costs nothing when there are no tickets
+
+concurrency:
+  group: agent-triage
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draft specs for needs-spec tickets
+        working-directory: scripts/agents
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 triage.py

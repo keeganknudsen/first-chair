@@ -1,0 +1,90 @@
+# Reviewer + security agents — run on your Claude Pro subscription (Sonnet).
+# The reviewer runs on every PR. The security pass only runs when backend files change.
+name: "Agent: Review"
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  review:
+    # Skip drafts and PRs from forks (public repo: never run agents on strangers' code).
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You are the code reviewer. You did not write this code. Follow CLAUDE.md.
+            Use `gh pr view` and `gh pr diff` to read the PR and the ticket it links to.
+
+            Review for: correctness against the ticket's acceptance criteria, bugs and edge
+            cases, error handling, missing or weak tests, and changes outside the ticket's scope.
+            Skip pure style nitpicks unless they break a convention in CLAUDE.md.
+
+            Leave inline comments on specific lines for concrete problems. Then post one
+            summary comment with `gh pr comment` that starts with a verdict:
+            "✅ Looks good", "⚠️ Minor issues", or "❌ Needs changes", followed by a short list.
+          claude_args: >-
+            --model claude-sonnet-5-5
+            --max-turns 15
+            --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
+
+  security:
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Did backend or config files change?
+        id: paths
+        run: |
+          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          echo "$CHANGED"
+          # Edit this pattern to match your project's sensitive areas.
+          if echo "$CHANGED" | grep -Eq '^(server/|\.github/|.*auth.*|.*\.env|package\.json|client/package\.json)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Frontend/docs-only change: skipping security pass."
+          fi
+
+      - if: steps.paths.outputs.run == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You are the security reviewer. Read the PR with `gh pr diff` and look ONLY for
+            security problems introduced by this change: injection (SQL/NoSQL/command), XSS,
+            broken or missing auth/authorization checks, secrets or keys in code, unsafe input
+            handling, insecure CORS/cookies, risky new dependencies, and dangerous GitHub
+            Actions changes.
+
+            Report only high-confidence, exploitable issues, each as an inline comment with
+            the risk and a fix. Then post one summary comment with `gh pr comment` starting
+            with "🔒 Security: no issues found" or "🔒 Security: N issue(s) found".
+          claude_args: >-
+            --model claude-sonnet-5-5
+            --max-turns 15
+            --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
