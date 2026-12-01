@@ -30,7 +30,11 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Claim next agent:ready ticket from Linear
         id: claim
@@ -57,11 +61,11 @@ jobs:
             Steps:
             1. Create a branch named `${{ steps.claim.outputs.identifier }}-<short-kebab-summary>` (lowercase).
             2. Make the smallest change that meets the acceptance criteria. Stay in scope.
-            3. Add or update tests, and run the test and lint commands from CLAUDE.md. Fix failures.
+            3. Run the checks from CLAUDE.md. Fix failures your change caused.
             4. Commit with a clear message that includes the ticket ID.
             5. Push the branch and open a PR to main with `gh pr create`.
                Title: "${{ steps.claim.outputs.identifier }}: <summary>".
-               Body: what changed, how you tested it, anything you weren't sure about, and the ticket link.
+               Body: follow the PR body rules in CLAUDE.md, and include the ticket link.
             If the ticket is too ambiguous to build safely, don't guess: stop and explain why in your final message.
           claude_args: >-
             --model claude-sonnet-5-5

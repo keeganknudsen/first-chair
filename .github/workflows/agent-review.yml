@@ -60,7 +60,7 @@ jobs:
           CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           echo "$CHANGED"
           # Edit this pattern to match your project's sensitive areas.
-          if echo "$CHANGED" | grep -Eq '^(server/|\.github/|.*auth.*|.*\.env|package\.json|client/package\.json)'; then
+          if echo "$CHANGED" | grep -Eq '^(server/|shared/|scripts/|\.github/|.*auth.*|.*\.env.*|package(-lock)?\.json|client/package\.json|docker-compose\.yml)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
