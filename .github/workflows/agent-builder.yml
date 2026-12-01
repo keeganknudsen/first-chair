@@ -1,0 +1,80 @@
+# Builder agent — runs on your Claude Pro subscription (Sonnet).
+# Picks up the oldest Linear ticket labeled `agent:ready`, implements it on a branch,
+# and opens a PR. It can't merge: branch protection + the disallowed tools below stop that.
+name: "Agent: Builder"
+
+on:
+  workflow_dispatch:          # "Run workflow" button for manual runs
+  # Uncomment once you trust it. Hourly at :17 (Actions minutes are free on public repos).
+  # schedule:
+  #   - cron: "17 * * * *"
+
+concurrency:
+  group: agent-builder        # one build at a time
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write             # required by claude-code-action
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Claim next agent:ready ticket from Linear
+        id: claim
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: python3 scripts/agents/agentlib.py claim
+
+      - name: Build it
+        if: steps.claim.outputs.found == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are the builder agent for this repo. Follow CLAUDE.md.
+
+            Implement this Linear ticket:
+            - ID: ${{ steps.claim.outputs.identifier }}
+            - Title: ${{ steps.claim.outputs.title }}
+            - Link: ${{ steps.claim.outputs.url }}
+
+            Ticket description:
+            ${{ steps.claim.outputs.description }}
+
+            Steps:
+            1. Create a branch named `${{ steps.claim.outputs.identifier }}-<short-kebab-summary>` (lowercase).
+            2. Make the smallest change that meets the acceptance criteria. Stay in scope.
+            3. Run the checks from CLAUDE.md. Fix failures your change caused.
+            4. Commit with a clear message that includes the ticket ID.
+            5. Push the branch and open a PR to main with `gh pr create`.
+               Title: "${{ steps.claim.outputs.identifier }}: <summary>".
+               Body: follow the PR body rules in CLAUDE.md, and include the ticket link.
+            If the ticket is too ambiguous to build safely, don't guess: stop and explain why in your final message.
+          claude_args: >-
+            --model claude-sonnet-5-5
+            --max-turns 40
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(gh pr create:*),Bash(gh pr view:*)"
+            --disallowedTools "Bash(gh pr merge:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push origin main:*)"
+
+      - name: Mark ticket failed
+        if: failure() && steps.claim.outputs.found == 'true'
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: python3 scripts/agents/agentlib.py release "${{ steps.claim.outputs.id }}"

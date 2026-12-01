@@ -1,0 +1,26 @@
+# Nightly bug scan — billed to your API credits (Haiku).
+# Scans only the last 24h of changes and files findings in Linear as `agent-found`.
+name: "Agent: Nightly bug scan (Haiku)"
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 11 * * *"     # daily, ~3:23 AM Pacific
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0       # needs history to diff the last 24h
+      - name: Scan recent changes
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          LINEAR_TEAM_ID: ${{ secrets.LINEAR_TEAM_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 scripts/agents/bug_scan.py
