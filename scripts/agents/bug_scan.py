@@ -22,6 +22,7 @@ Do NOT report style, naming, formatting, missing comments, or "consider refactor
 Return ONLY a JSON array (no prose), at most {MAX_FINDINGS} items, each:
 {{"title": "short imperative title", "file": "path", "severity": "high|medium|low",
   "explanation": "what is wrong and why", "suggested_fix": "brief fix"}}
+Keep "explanation" and "suggested_fix" to one or two sentences each.
 Return [] if you find nothing you're confident about."""
 
 
@@ -61,7 +62,7 @@ def main():
     if len(diff) > MAX_DIFF_CHARS:
         diff = diff[:MAX_DIFF_CHARS] + "\n\n[diff truncated]"
 
-    findings = parse_findings(al.ask_cheap_model(SYSTEM, diff, max_tokens=4000))
+    findings = parse_findings(al.ask_cheap_model(SYSTEM, diff, max_tokens=8000))
     if not findings:
         print("No findings.")
         return
