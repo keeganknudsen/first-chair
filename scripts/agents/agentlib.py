@@ -143,7 +143,10 @@ def ask_cheap_model(system, user, max_tokens=2000):
     )
     usage = body.get("usage", {})
     # Printed so you can see what each run costs in the Actions log.
-    print(f"[usage] model={CHEAP_MODEL} input={usage.get('input_tokens')} output={usage.get('output_tokens')}")
+    stop = body.get("stop_reason")
+    print(f"[usage] model={CHEAP_MODEL} input={usage.get('input_tokens')} output={usage.get('output_tokens')} stop={stop}")
+    if stop == "max_tokens":
+        print(f"WARNING: reply hit max_tokens={max_tokens} and was cut off. Raise max_tokens.")
     return "".join(b.get("text", "") for b in body["content"] if b.get("type") == "text")
 
 
