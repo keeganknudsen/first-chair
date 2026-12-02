@@ -23,7 +23,6 @@ export function EditPostPage() {
             return
         }
         const controller = new AbortController()
-        setStatus({ state: 'loading' })
 
         getPost(slug, controller.signal)
             .then((post) => 
