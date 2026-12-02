@@ -44,6 +44,7 @@ def recent_diff():
 def parse_findings(text):
     start, end = text.find("["), text.rfind("]")
     if start == -1 or end == -1:
+        print("No JSON array in model output (truncated?):\n", text)
         return []
     try:
         return json.loads(text[start : end + 1])[:MAX_FINDINGS]
@@ -60,7 +61,7 @@ def main():
     if len(diff) > MAX_DIFF_CHARS:
         diff = diff[:MAX_DIFF_CHARS] + "\n\n[diff truncated]"
 
-    findings = parse_findings(al.ask_cheap_model(SYSTEM, diff, max_tokens=2000))
+    findings = parse_findings(al.ask_cheap_model(SYSTEM, diff, max_tokens=4000))
     if not findings:
         print("No findings.")
         return
