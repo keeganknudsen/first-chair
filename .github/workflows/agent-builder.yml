@@ -44,6 +44,7 @@ jobs:
 
       - name: Build it
         if: steps.claim.outputs.found == 'true'
+        timeout-minutes: 35       # under the job's 45, so a hung agent fails this step and cleanup still runs
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -74,8 +75,23 @@ jobs:
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git checkout -b:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git push -u origin:*),Bash(npm ci),Bash(npm run build -w server),Bash(npm run build -w client),Bash(npm run lint -w client),Bash(gh pr create:*),Bash(gh pr view:*)"
             --disallowedTools "Bash(gh pr merge:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push origin main:*),Bash(git push -u origin main:*),Bash(git push -u origin --force:*),Bash(git push -u origin -f:*)"
 
+      # A run can "succeed" without a PR (the agent stopped on purpose), so check for one.
+      - name: Check that a PR was opened
+        id: pr
+        if: success() && steps.claim.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TICKET: ${{ steps.claim.outputs.identifier }}
+        run: |
+          count=$(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq \
+            "[.[] | select((.title | startswith(\"$TICKET:\")) or (.head.ref | ascii_downcase | startswith(\"${TICKET,,}-\")))] | length")
+          echo "Open PRs for $TICKET: $count"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
       - name: Mark ticket failed
-        if: failure() && steps.claim.outputs.found == 'true'
+        if: (failure() || cancelled() || steps.pr.outputs.count == '0') && steps.claim.outputs.found == 'true'
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-        run: python3 scripts/agents/agentlib.py release "${{ steps.claim.outputs.id }}"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REASON: ${{ steps.pr.outputs.count == '0' && 'The builder finished without opening a PR.' || 'The builder run failed, timed out, or was cancelled.' }}
+        run: python3 scripts/agents/agentlib.py release "${{ steps.claim.outputs.id }}" "$REASON"

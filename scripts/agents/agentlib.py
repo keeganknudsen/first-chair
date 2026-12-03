@@ -8,7 +8,7 @@ Stdlib only, so the workflows don't need a pip install step.
 CLI (used by the workflows):
   python3 scripts/agents/agentlib.py teams            # one-time: print team + label IDs
   python3 scripts/agents/agentlib.py claim            # builder: grab next agent:ready ticket
-  python3 scripts/agents/agentlib.py release <id>     # builder: mark a failed run
+  python3 scripts/agents/agentlib.py release <id> [reason]  # builder: mark a failed run
 """
 
 import json
@@ -195,12 +195,15 @@ def cmd_claim():
     set_output("description", issue.get("description") or "(no description)")
 
 
-def cmd_release(issue_id):
+def cmd_release(issue_id, reason="The builder agent run failed."):
+    run_url = os.environ.get("RUN_URL")
+    link = f" Run: {run_url}" if run_url else ""
     try:
         remove_label(issue_id, WORKING)
     finally:
         add_label(issue_id, FAILED)
-        comment(issue_id, "The builder agent run failed. Check the GitHub Actions log, then re-add `agent:ready` to retry.")
+        comment(issue_id, f"{reason}{link}\n\nThe run's Summary page has the agent's explanation. "
+                          "Fix the ticket (or do it by hand), then re-add `agent:ready` to retry.")
 
 
 if __name__ == "__main__":
@@ -212,6 +215,6 @@ if __name__ == "__main__":
     elif cmd == "claim":
         cmd_claim()
     elif cmd == "release":
-        cmd_release(sys.argv[2])
+        cmd_release(*sys.argv[2:4])
     else:
         sys.exit(f"Unknown command: {cmd}")
