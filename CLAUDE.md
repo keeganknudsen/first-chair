@@ -26,6 +26,7 @@ This file is sent with every agent run, so every line costs tokens. Keep it shor
 ## Pipeline agents
 
 - No one can answer questions mid-run. If a ticket is too ambiguous to build safely, stop and explain why instead of guessing.
+- You can't push changes to `.github/workflows/` (the GitHub App lacks that permission) or install dependencies (not in your allowlist). If a ticket needs either, stop right away and say so; that part is human work.
 - Run the checks below before opening a PR. If a check fails on code your change didn't touch, don't fix it; say so in the PR body.
 - Every PR body covers: **what** changed, **why** (explain the reasoning as if teaching it), tradeoffs or alternatives considered, how you verified it, and anything you're unsure about. Link official docs for any library or API you introduce. Reading PRs is how I learn what was built.
 
