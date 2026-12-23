@@ -29,7 +29,11 @@ function passwordSchema(minLength: number, minMessage: string) {
 
 export const signupSchema = z.object({
     email: emailSchema,
-    displayName: z.string().trim().min(1, 'Display name is required').max(50),
+    displayName: z
+        .string()
+        .trim()
+        .min(1, 'Display name is required')
+        .max(50, 'Display name must be at most 50 characters'),
     password: passwordSchema(
         PASSWORD_MIN_LENGTH,
         `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,

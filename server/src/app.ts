@@ -1,7 +1,9 @@
 import express, { ErrorRequestHandler } from 'express'
 import cors from 'cors'
+import cookieParser from 'cookie-parser'
 import { pool } from './db.js'
 import { postsRouter } from './routes/posts.js'
+import { authRouter } from './routes/auth.js'
 
 const clientOrigin = process.env.CLIENT_ORIGIN
 
@@ -14,6 +16,8 @@ export const app = express()
 //Allows one specifc origin. Follows principle of least privilege.
 app.use(cors({ origin: clientOrigin }))
 app.use(express.json())
+// Reads the Cookie header into req.cookies so routes can find the session token.
+app.use(cookieParser())
 
 //Check app health. SELECT 1 is the cheapest query so we can just prove the db is answering.
 app.get('/health', async (_req, res) => {
@@ -27,6 +31,7 @@ app.get('/health', async (_req, res) => {
 })
 
 app.use('/api/posts', postsRouter)
+app.use('/api/auth', authRouter)
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' })
