@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@first-chair/shared'
 import { getMe } from '../api'
 import { AuthContext } from './AuthContext'
@@ -7,13 +7,27 @@ import { AuthContext } from './AuthContext'
 // httpOnly, so the client can't check it directly; /api/auth/me is the
 // only way to know.
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [user, setUser] = useState<User | null>(null)
+    const [user, setUserState] = useState<User | null>(null)
     const [loading, setLoading] = useState(true)
+    // Set once a page (login, signup, logout) reports the user directly.
+    // From then on that answer is newer than whatever /me returns.
+    const knownFromPage = useRef(false)
+
+    const setUser = useCallback((next: User | null) => {
+        knownFromPage.current = true
+        setUserState(next)
+        setLoading(false)
+    }, [])
 
     useEffect(() => {
         const controller = new AbortController()
         getMe(controller.signal)
-            .then(setUser)
+            .then((me) => {
+                // A slow /me must not overwrite a login that finished first.
+                if (!knownFromPage.current) {
+                    setUserState(me)
+                }
+            })
             .catch((err) => {
                 if (!controller.signal.aborted) {
                     console.error('Failed to load the current user:', err)
@@ -27,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return () => controller.abort()
     }, [])
 
-    const value = useMemo(() => ({ user, loading, setUser }), [user, loading])
+    const value = useMemo(() => ({ user, loading, setUser }), [user, loading, setUser])
 
     return <AuthContext value={value}>{children}</AuthContext>
 }
