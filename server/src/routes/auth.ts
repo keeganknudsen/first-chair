@@ -17,12 +17,9 @@ export const authRouter = Router()
 
 // Compared against when the email doesn't exist, so a missing account takes
 // as long as a wrong password. Otherwise response time reveals which emails
-// are registered. Computed once, on first use.
-let dummyHash: Promise<string> | undefined
-function getDummyHash() {
-    dummyHash ??= hashPassword('not-a-real-password')
-    return dummyHash
-}
+// are registered. Started when the server boots, so even the first login
+// doesn't pay for hashing it.
+const dummyHash = hashPassword('not-a-real-password')
 
 function sendValidationError(res: Response, error: z.ZodError) {
     res.status(400).json({
@@ -36,7 +33,11 @@ function sessionToken(req: Request): string | undefined {
     return typeof token === 'string' ? token : undefined
 }
 
-async function startSession(res: Response, userId: number) {
+// Drops any session this browser already had, then issues a fresh token.
+// Reusing a token the browser arrived with would allow session fixation.
+async function startSession(req: Request, res: Response, userId: number) {
+    const oldToken = sessionToken(req)
+    if (oldToken) await deleteSession(oldToken)
     const { token, cookieOptions } = await createSession(userId)
     res.cookie(SESSION_COOKIE, token, cookieOptions)
 }
@@ -66,7 +67,7 @@ authRouter.post('/signup', async (req, res) => {
         throw err
     }
 
-    await startSession(res, user.id)
+    await startSession(req, res, user.id)
     res.status(201).json({ user })
 })
 
@@ -86,19 +87,14 @@ authRouter.post('/login', async (req, res) => {
         .limit(1)
 
     // Always run bcrypt once, whether or not the account exists.
-    const passwordMatches = await verifyPassword(password, row?.passwordHash ?? (await getDummyHash()))
+    const passwordMatches = await verifyPassword(password, row?.passwordHash ?? (await dummyHash))
     if (!row || !passwordMatches) {
         // Same message for both cases, so it doesn't reveal which emails exist.
         res.status(401).json({ error: 'Invalid email or password' })
         return
     }
 
-    // Drop any session this browser already had and issue a fresh token.
-    // Reusing an old token would allow session fixation.
-    const oldToken = sessionToken(req)
-    if (oldToken) await deleteSession(oldToken)
-
-    await startSession(res, row.id)
+    await startSession(req, res, row.id)
     res.json({ user: toUser(row) })
 })
 
