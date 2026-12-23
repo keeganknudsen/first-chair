@@ -15,6 +15,13 @@ import {
 
 export const authRouter = Router()
 
+// Auth responses are per-user. no-store tells browsers and any CDN in front
+// of the API (like the Vercel rewrite) never to cache or reuse them.
+authRouter.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+})
+
 // Compared against when the email doesn't exist, so a missing account takes
 // as long as a wrong password. Otherwise response time reveals which emails
 // are registered. Started when the server boots, so even the first login
