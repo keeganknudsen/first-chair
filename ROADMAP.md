@@ -2,7 +2,7 @@
 
 A fullstack ski trip blog, built in phases to learn fullstack development. Each phase adds a new core skill. Phases are labeled like trail difficulty: 🟢 green circle, 🟦 blue square, ◆ black diamond, ◆◆ double black, and off-piste for stretch goals.
 
-I check items off myself once I understand what was built. Agents never edit the checkboxes.
+Interactive sessions check items off in the PR that finishes them, so I see it when I review. Pipeline agents never edit the checkboxes.
 
 ---
 

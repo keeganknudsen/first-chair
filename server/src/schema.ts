@@ -21,3 +21,14 @@ export const users = pgTable('users', {
 })
 
 export type UserRow = typeof users.$inferSelect
+
+export const sessions = pgTable('sessions', {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: bigint('user_id', { mode: 'number' })
+        .notNull()
+        .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+})
+
+export type SessionRow = typeof sessions.$inferSelect
