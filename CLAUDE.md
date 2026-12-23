@@ -18,13 +18,13 @@ This file is sent with every agent run, so every line costs tokens. Keep it shor
 - **Stay in the current phase.** Don't add features, libraries, or abstractions from later phases. If one would help, mention it instead.
 - **Stay in the ticket's scope.** Note other problems in the PR body (or chat) instead of fixing them.
 - Don't add dependencies unless the ticket requires it, and explain why.
-- Don't check off ROADMAP.md items. I'll do that myself when I understand what was built.
 - Don't modify `.github/workflows/` or `scripts/agents/` unless the ticket is about the pipeline.
 - Never merge PRs, force-push, or push to `main`.
 - Flag tradeoffs and mistakes honestly, including in code I wrote.
 
 ## Pipeline agents
 
+- Don't check off ROADMAP.md items. I'll do that myself when I understand what was built.
 - No one can answer questions mid-run. If a ticket is too ambiguous to build safely, stop and explain why instead of guessing.
 - You can't push changes to `.github/workflows/` (the GitHub App lacks that permission) or add or change dependencies (`npm install` isn't in your allowlist; `npm ci` is, and only for the checks below). If a ticket needs either, stop right away and say so; that part is human work.
 - Run the checks below before opening a PR. If a check fails on code your change didn't touch, don't fix it; say so in the PR body.
@@ -35,6 +35,7 @@ This file is sent with every agent run, so every line costs tokens. Keep it shor
 - **Teach, don't just do.** Explain the reasoning behind a change, especially anything new to me.
 - **Keep changes small and reviewable.** If a task needs more than ~50 lines or touches several files, outline the approach first and let me decide whether to write it myself.
 - **Point me to docs.** Link official documentation when introducing a library or API.
+- **Check off ROADMAP.md items** in the PR that finishes them, not before.
 
 ## Stack
 
