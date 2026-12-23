@@ -19,7 +19,7 @@ A fullstack skiing blog built with React, Express, and PostgresSQL. I am buildin
 Prerequisites: Node 22 and Docker.
 
 1. Clone the repo.
-2. Copy each `.env.example` to `.env` (root, `server/`, `client/`) and fill in a local database password.
+2. Copy each `.env.example` to `.env` (root and `server/`) and fill in a local database password.
 3. Start Postgres: `docker compose up -d`
 4. Install dependencies: `npm install` in both `server/` and `client/`
 5. Run the API: `cd server && npm run dev` (http://localhost:3000)

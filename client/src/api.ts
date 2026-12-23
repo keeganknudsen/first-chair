@@ -8,12 +8,13 @@ import {
 } from '@first-chair/shared'
 
 
-const API_URL = import.meta.env.VITE_API_URL
+// Same-origin paths: the Vite proxy (dev) and the Vercel rewrite (prod) forward
+// /api to Express. Same origin means the browser sends the session cookie.
 
 export type { Post, PostSummary }
 
 export async function getPosts(signal?: AbortSignal): Promise<PostSummary[]> {
-    const res = await fetch(`${API_URL}/api/posts`, { signal })
+    const res = await fetch('/api/posts', { signal })
     if (!res.ok) {
         throw new Error(`Request failed: ${res.status}`)
     }
@@ -22,7 +23,7 @@ export async function getPosts(signal?: AbortSignal): Promise<PostSummary[]> {
 }
 
 export async function getPost(slug: string, signal?: AbortSignal): Promise<Post | null> {
-    const res = await fetch(`${API_URL}/api/posts/${encodeURIComponent(slug)}`, { signal })
+    const res = await fetch(`/api/posts/${encodeURIComponent(slug)}`, { signal })
     if (res.status === 404) {
         return null
     }
@@ -73,9 +74,9 @@ async function sendPost(url: string, method: 'POST' | 'PATCH', body: unknown): P
 }
 
 export function createPost(input: CreatePostInput): Promise<Post> {
-    return sendPost(`${API_URL}/api/posts`, 'POST', input)
+    return sendPost('/api/posts', 'POST', input)
 }
 
 export function updatePost(slug: string, input: UpdatePostInput): Promise<Post> {
-    return sendPost(`${API_URL}/api/posts/${encodeURIComponent(slug)}`, 'PATCH', input)
+    return sendPost(`/api/posts/${encodeURIComponent(slug)}`, 'PATCH', input)
 }
