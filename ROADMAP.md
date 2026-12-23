@@ -49,7 +49,7 @@ Interactive sessions check items off in the PR that finishes them, so I see it w
 **Goal:** Know exactly who is asking and what they're allowed to do. Build this by hand once before reaching for a library.
 
 - [x] Add a `users` table and hash passwords with bcrypt
-- [ ] Build sign up, log in, and log out with session cookies (`httpOnly`, `Secure`, `SameSite=Lax`)
+- [x] Build sign up, log in, and log out with session cookies (`httpOnly`, `Secure`, `SameSite=Lax`)
 - [ ] Write auth middleware and add `author_id` to posts
 - [ ] Enforce on the server that only the author or an admin can edit or delete a post
 - [ ] Protect client routes and redirect to log in
