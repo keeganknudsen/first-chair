@@ -54,6 +54,15 @@ def parse_findings(text):
         return []
 
 
+def footer(file):
+    # The builder's GitHub App can't push workflow files, so it stops on these tickets.
+    if ".github/" in file:
+        return ("**Human-only: don't add `agent:ready`.** The builder can't change files in "
+                "`.github/`. Verify this, then fix it by hand or in an interactive session.\n\n"
+                "_Filed by the nightly Haiku bug scan._")
+    return "_Filed by the nightly Haiku bug scan. Verify before adding `agent:ready`._"
+
+
 def main():
     diff = recent_diff()
     if not diff:
@@ -77,7 +86,7 @@ def main():
             f"**File:** `{f.get('file', 'unknown')}`\n\n"
             f"**What's wrong:** {f.get('explanation', '')}\n\n"
             f"**Suggested fix:** {f.get('suggested_fix', '')}\n\n"
-            "_Filed by the nightly Haiku bug scan. Verify before adding `agent:ready`._"
+            f"{footer(str(f.get('file', '')))}"
         )
         al.create_issue(title, body, labels=[al.AGENT_FOUND])
         print(f"Filed: {title}")

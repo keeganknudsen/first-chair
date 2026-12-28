@@ -43,6 +43,7 @@ jobs:
         run: python3 scripts/agents/agentlib.py claim
 
       - name: Build it
+        id: build
         if: steps.claim.outputs.found == 'true'
         timeout-minutes: 35       # under the job's 45, so a hung agent fails this step and cleanup still runs
         uses: anthropics/claude-code-action@v1
@@ -93,5 +94,6 @@ jobs:
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EXECUTION_FILE: ${{ steps.build.outputs.execution_file }}   # the agent's final message is read from here
           REASON: ${{ steps.pr.outputs.count == '0' && 'The builder finished without opening a PR.' || 'The builder run failed, timed out, or was cancelled.' }}
         run: python3 scripts/agents/agentlib.py release "${{ steps.claim.outputs.id }}" "$REASON"
