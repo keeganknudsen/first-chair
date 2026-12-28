@@ -40,7 +40,9 @@ jobs:
         id: claim
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-        run: python3 scripts/agents/agentlib.py claim
+        run: |
+          echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"   # used by the PR check below
+          python3 scripts/agents/agentlib.py claim
 
       - name: Build it
         id: build
@@ -77,16 +79,18 @@ jobs:
             --disallowedTools "Bash(gh pr merge:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push origin main:*),Bash(git push -u origin main:*),Bash(git push -u origin --force:*),Bash(git push -u origin -f:*)"
 
       # A run can "succeed" without a PR (the agent stopped on purpose), so check for one.
+      # Only count PRs created during this run: an older open PR for the ticket would hide a failure.
       - name: Check that a PR was opened
         id: pr
         if: success() && steps.claim.outputs.found == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TICKET: ${{ steps.claim.outputs.identifier }}
+          STARTED_AT: ${{ steps.claim.outputs.started_at }}
         run: |
           count=$(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq \
-            "[.[] | select((.title | startswith(\"$TICKET:\")) or (.head.ref | ascii_downcase | startswith(\"${TICKET,,}-\")))] | length")
-          echo "Open PRs for $TICKET: $count"
+            "[.[] | select(.created_at >= \"$STARTED_AT\") | select((.title | startswith(\"$TICKET:\")) or (.head.ref | ascii_downcase | startswith(\"${TICKET,,}-\")))] | length")
+          echo "Open PRs for $TICKET created since $STARTED_AT: $count"
           echo "count=$count" >> "$GITHUB_OUTPUT"
 
       - name: Mark ticket failed
