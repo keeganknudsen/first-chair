@@ -195,14 +195,31 @@ def cmd_claim():
     set_output("description", issue.get("description") or "(no description)")
 
 
+def agent_final_message(max_chars=4000):
+    """The builder's last message, from the log file claude-code-action writes ("" if none)."""
+    try:
+        with open(os.environ.get("EXECUTION_FILE", "")) as f:
+            messages = json.load(f)
+        results = [m.get("result") for m in messages if m.get("type") == "result"]
+        text = (results[-1] or "").strip() if results else ""
+    except (OSError, ValueError, AttributeError, TypeError) as e:
+        # Never let a missing or odd log stop the ticket from being marked failed.
+        print(f"No agent message to post: {e}")
+        return ""
+    return text if len(text) <= max_chars else text[:max_chars] + "\n\n[cut off; see the run's Summary page]"
+
+
 def cmd_release(issue_id, reason="The builder agent run failed."):
     run_url = os.environ.get("RUN_URL")
     link = f" Run: {run_url}" if run_url else ""
+    message = agent_final_message()
+    why = f"**The builder's final message:**\n\n{message}" if message else (
+        "The run's Summary page may have the agent's explanation.")
     try:
         remove_label(issue_id, WORKING)
     finally:
         add_label(issue_id, FAILED)
-        comment(issue_id, f"{reason}{link}\n\nThe run's Summary page has the agent's explanation. "
+        comment(issue_id, f"{reason}{link}\n\n{why}\n\n"
                           "Fix the ticket (or do it by hand), then re-add `agent:ready` to retry.")
 
 
