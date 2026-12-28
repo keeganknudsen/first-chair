@@ -68,6 +68,10 @@ authRouter.post('/signup', async (req, res) => {
         user = toUser(row)
     } catch (err) {
         if (pgErrorCode(err) === '23505') {
+            // Known, accepted leak (FIR-12): this 409 reveals that the email is
+            // registered, unlike login. Hiding it needs an email-verification
+            // flow, since a duplicate signup can't be logged in as the existing
+            // user. Revisit together with rate limiting.
             res.status(409).json({ error: 'An account with that email already exists' })
             return
         }
