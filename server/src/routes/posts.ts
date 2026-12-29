@@ -1,9 +1,10 @@
-import { Router, type RequestHandler, type Response } from 'express'
+import { Router, type Request, type RequestHandler, type Response } from 'express'
 import { z } from 'zod'
 import { desc, eq, sql } from 'drizzle-orm'
 import { db, pgErrorCode} from '../db.js'
 import { posts, type PostRow } from '../schema.js'
 import { requireAuth } from '../auth/middleware.js'
+import { canModifyPost } from '../auth/permissions.js'
 import { 
     createPostSchema,
     slugify,
@@ -48,6 +49,29 @@ function handleWriteError(err: unknown, res: Response): boolean {
         return true
     }
     return false
+}
+
+// Returns the id of the post in the URL if the logged-in user may change it.
+// Otherwise sends the 404 or 403 and returns undefined. Use after requireAuth.
+async function findModifiablePostId(
+    req: Request<{ slug: string }>,
+    res: Response,
+): Promise<number | undefined> {
+    const [post] = await db
+        .select({ id: posts.id, authorId: posts.authorId })
+        .from(posts)
+        .where(eq(posts.slug, req.params.slug))
+        .limit(1)
+
+    if (!post) {
+        res.status(404).json({ error: 'Post not found' })
+        return undefined
+    }
+    if (!canModifyPost(req.user!, post)) {
+        res.status(403).json({ error: 'You can only change your own posts' })
+        return undefined
+    }
+    return post.id
 }
 
 async function insertPost(
@@ -133,6 +157,9 @@ postsRouter.post('/', requireWritesEnabled, requireAuth, async (req, res) => {
 })
 
 postsRouter.patch<{ slug: string }>('/:slug', requireWritesEnabled, requireAuth, async (req, res) => {
+    const postId = await findModifiablePostId(req, res)
+    if (postId === undefined) return
+
     const parsed = updatePostSchema.safeParse(req.body)
     if (!parsed.success) {
         sendValidationError(res, parsed.error)
@@ -144,7 +171,8 @@ postsRouter.patch<{ slug: string }>('/:slug', requireWritesEnabled, requireAuth,
         const [post] = await db
             .update(posts)
             .set({ title, slug, bodyMd, updatedAt: sql`now()` })
-            .where(eq(posts.slug, req.params.slug))
+            // By id, not slug: the slug could have moved to another post since the check.
+            .where(eq(posts.id, postId))
             .returning()
 
         if(!post) {
@@ -160,9 +188,12 @@ postsRouter.patch<{ slug: string }>('/:slug', requireWritesEnabled, requireAuth,
 })
 
 postsRouter.delete<{ slug: string }>('/:slug', requireWritesEnabled, requireAuth, async (req, res) => {
+    const postId = await findModifiablePostId(req, res)
+    if (postId === undefined) return
+
     const deleted = await db
         .delete(posts)
-        .where(eq(posts.slug, req.params.slug))
+        .where(eq(posts.id, postId))
         .returning({ id: posts.id })
 
     if (deleted.length === 0) {

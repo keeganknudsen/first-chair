@@ -66,8 +66,6 @@ export function PostForm({ initial = empty, submitLabel, onSubmit }: Props) {
         } catch (err) {
             if (err instanceof ApiError && err.status === 409) {
                 setErrors({ slug: [err.message] })
-            } else if (err instanceof ApiError && err.status === 403) {
-                setFormError('Saving is disabled on this server.')
             } else if (err instanceof ApiError) {
                 setErrors(err.fields)
                 setFormError(err.message)

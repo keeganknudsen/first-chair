@@ -94,7 +94,7 @@ Three layers check every write request.
 | 204 | Success, no body | Deleting a post |
 | 400 | The request is invalid | A blank title, or malformed JSON |
 | 401 | Not logged in | Publishing a post without a session |
-| 403 | Not allowed | Writes in production, until auth exists |
+| 403 | Logged in, but not allowed | Editing someone else's post, or any write while `ENABLE_WRITES` is off |
 | 404 | Doesn't exist | An unknown slug or route |
 | 409 | Valid, but conflicts with existing data | A slug I chose that's already taken |
 | 500 | Something broke on the server | An unexpected database error |
