@@ -4,11 +4,11 @@ import { sql } from 'drizzle-orm'
 import { loginSchema, signupSchema, type User } from '@first-chair/shared'
 import { db, pgErrorCode } from '../db.js'
 import { users } from '../schema.js'
+import { requireAuth, sessionToken } from '../auth/middleware.js'
 import { hashPassword, verifyPassword } from '../auth/passwords.js'
 import {
     createSession,
     deleteSession,
-    findSessionUser,
     SESSION_COOKIE,
     sessionCookieOptions,
 } from '../auth/sessions.js'
@@ -33,11 +33,6 @@ function sendValidationError(res: Response, error: z.ZodError) {
         error: 'Invalid request',
         fields: z.flattenError(error).fieldErrors,
     })
-}
-
-function sessionToken(req: Request): string | undefined {
-    const token: unknown = req.cookies?.[SESSION_COOKIE]
-    return typeof token === 'string' ? token : undefined
 }
 
 // Drops any session this browser already had, then issues a fresh token.
@@ -117,12 +112,6 @@ authRouter.post('/logout', async (req, res) => {
     res.status(204).end()
 })
 
-authRouter.get('/me', async (req, res) => {
-    const token = sessionToken(req)
-    const user = token ? await findSessionUser(token) : undefined
-    if (!user) {
-        res.status(401).json({ error: 'Not logged in' })
-        return
-    }
-    res.json({ user })
+authRouter.get('/me', requireAuth, (req, res) => {
+    res.json({ user: req.user })
 })

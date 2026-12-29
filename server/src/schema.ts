@@ -5,6 +5,9 @@ export const posts = pgTable('posts', {
     title: text('title').notNull(),
     slug: text('slug').notNull().unique(),
     bodyMd: text('body_md').notNull(),
+    // null: written before accounts existed, or the author's account was deleted.
+    authorId: bigint('author_id', { mode: 'number' })
+        .references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })

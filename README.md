@@ -93,6 +93,7 @@ Three layers check every write request.
 | 201 | Created | Publishing a post, with a `Location` header |
 | 204 | Success, no body | Deleting a post |
 | 400 | The request is invalid | A blank title, or malformed JSON |
+| 401 | Not logged in | Publishing a post without a session |
 | 403 | Not allowed | Writes in production, until auth exists |
 | 404 | Doesn't exist | An unknown slug or route |
 | 409 | Valid, but conflicts with existing data | A slug I chose that's already taken |
