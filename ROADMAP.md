@@ -51,7 +51,7 @@ Interactive sessions check items off in the PR that finishes them, so I see it w
 - [x] Add a `users` table and hash passwords with bcrypt
 - [x] Build sign up, log in, and log out with session cookies (`httpOnly`, `Secure`, `SameSite=Lax`)
 - [x] Write auth middleware and add `author_id` to posts
-- [ ] Enforce on the server that only the author or an admin can edit or delete a post
+- [x] Enforce on the server that only the author or an admin can edit or delete a post
 - [ ] Protect client routes and redirect to log in
 - [ ] Add CSRF protection for state-changing requests
 - [ ] README: write "Authentication vs. authorization" with a diagram of the login flow
