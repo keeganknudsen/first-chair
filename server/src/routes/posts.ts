@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { desc, eq, sql } from 'drizzle-orm'
 import { db, pgErrorCode} from '../db.js'
 import { posts, type PostRow } from '../schema.js'
+import { requireAuth } from '../auth/middleware.js'
 import { 
     createPostSchema,
     slugify,
@@ -49,8 +50,13 @@ function handleWriteError(err: unknown, res: Response): boolean {
     return false
 }
 
-async function insertPost(title: string, slug: string, bodyMd: string): Promise<PostRow> {
-    const [post] = await db.insert(posts).values({ title, slug, bodyMd }).returning()
+async function insertPost(
+    title: string,
+    slug: string,
+    bodyMd: string,
+    authorId: number,
+): Promise<PostRow> {
+    const [post] = await db.insert(posts).values({ title, slug, bodyMd, authorId }).returning()
     return post
 }
 
@@ -84,17 +90,19 @@ postsRouter.get('/:slug', async (req, res) => {
 
 const MAX_SLUG_ATTEMPTS = 20
 
-postsRouter.post('/', requireWritesEnabled, async (req, res) => {
+postsRouter.post('/', requireWritesEnabled, requireAuth, async (req, res) => {
     const parsed = createPostSchema.safeParse(req.body)
     if (!parsed.success) {
         sendValidationError(res, parsed.error)
         return
     }
     const { title, slug, bodyMd } = parsed.data
+    // From the session, never the body, so nobody can post as someone else.
+    const authorId = req.user!.id
 
     if (slug) {
         try {
-            const post = await insertPost(title, slug, bodyMd)
+            const post = await insertPost(title, slug, bodyMd, authorId)
             res.status(201).location(`/api/posts/${post.slug}`).json({ post })
         } catch (err) {
             if (!handleWriteError(err, res)) throw err
@@ -107,7 +115,7 @@ postsRouter.post('/', requireWritesEnabled, async (req, res) => {
     for (let n = 1; n <= MAX_SLUG_ATTEMPTS; n++) {
         const candidate = n === 1 ? base : withSuffix(base, n)
         try {
-            const post = await insertPost(title, candidate, bodyMd)
+            const post = await insertPost(title, candidate, bodyMd, authorId)
             res.status(201).location(`/api/posts/${post.slug}`).json({ post })
             return
         } catch (err) {
@@ -124,7 +132,7 @@ postsRouter.post('/', requireWritesEnabled, async (req, res) => {
     res.status(409).json({ error: 'Could not find a free slug for that title' })
 })
 
-postsRouter.patch<{ slug: string }>('/:slug', requireWritesEnabled, async (req, res) => {
+postsRouter.patch<{ slug: string }>('/:slug', requireWritesEnabled, requireAuth, async (req, res) => {
     const parsed = updatePostSchema.safeParse(req.body)
     if (!parsed.success) {
         sendValidationError(res, parsed.error)
@@ -151,7 +159,7 @@ postsRouter.patch<{ slug: string }>('/:slug', requireWritesEnabled, async (req, 
     }
 })
 
-postsRouter.delete<{ slug: string }>('/:slug', requireWritesEnabled, async (req, res) => {
+postsRouter.delete<{ slug: string }>('/:slug', requireWritesEnabled, requireAuth, async (req, res) => {
     const deleted = await db
         .delete(posts)
         .where(eq(posts.slug, req.params.slug))
